@@ -32,7 +32,19 @@ def create_document(title: str, name: str, roll_no: str) -> Document:
   captionpos=b
 }
 """
+
+    plainstyle = r"""
+\lstdefinestyle{plainstyle}{
+  basicstyle=\ttfamily\small,
+  frame=single,
+  rulecolor=\color{black},
+  breaklines=true,
+  tabsize=2,
+}
+"""
+
     doc.preamble.append(NoEscape(cpp_style))
+    doc.preamble.append(NoEscape(plainstyle))
 
     doc.preamble.append(Command("title", NoEscape(title)))
     doc.preamble.append(Command("author", NoEscape(name)))
@@ -50,6 +62,7 @@ def add_set(doc: Document, set_number: int, set_name: str, questions: List[Dict]
                 doc=doc,
                 text=q["text"],
                 code=q["code"],
+                input=q.get("input"),
                 output=q.get("output"),
                 image_path=q.get("image"),
             )
@@ -58,6 +71,7 @@ def add_question(
     doc: Document,
     text: str,
     code: str,
+    input: Optional[str] = None,
     output: Optional[str] = None,
     image_path: Optional[str] = None,
 ):
@@ -66,9 +80,14 @@ def add_question(
         code_block = r"\begin{lstlisting}[style=cppstyle]" + "\n" + code.strip() + "\n" + r"\end{lstlisting}"
         doc.append(NoEscape(code_block))
         
+        if input:
+            doc.append(NoEscape(r"\vspace{5pt}" + "\n" + r"\textbf{Input:}"))
+            input_block = r"\begin{lstlisting}[style=plainstyle]" + "\n" + input.strip() + "\n" + r"\end{lstlisting}"
+            doc.append(NoEscape(input_block))
+        
         doc.append(NoEscape(r"\vspace{5pt}" + "\n" + r"\textbf{Output:}"))
         if output:
-            output_block = r"\begin{lstlisting}[basicstyle=\ttfamily\small,backgroundcolor=\color{gray!5}]" + "\n" + output.strip() + "\n" + r"\end{lstlisting}"
+            output_block = r"\begin{lstlisting}[style=plainstyle]" + "\n" + output.strip() + "\n" + r"\end{lstlisting}"
             doc.append(NoEscape(output_block))
 
         if image_path:

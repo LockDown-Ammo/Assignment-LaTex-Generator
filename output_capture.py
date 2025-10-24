@@ -3,7 +3,6 @@ import subprocess
 import time
 import win32gui
 import win32con
-import win32process
 import pyautogui
 import pygetwindow as gw
 from datetime import datetime
@@ -40,7 +39,24 @@ def crop_terminal_region(img: Image.Image, pad: int = 15):
     
     return img.crop((x, y, x + w, y + h))
 
-
+def capture_cpp_output_text(exe_path: Path, inputs: list[str]):
+    process = subprocess.Popen(
+        exe_path,
+        stdin = subprocess.PIPE,
+        stdout = subprocess.PIPE,
+        stderr = subprocess.PIPE,
+        text = True,
+    )
+    
+    for arg in inputs:
+        process.stdin.write(arg + '\n')
+        process.stdin.flush()
+    
+    output = process.stdout.read()
+    errors = process.stderr.read()
+    process.wait()
+    
+    return output, errors      
 
 def capture_cpp_output(exe_path: Path, save_dir: Path, title="CPP_OUTPUT_CAPTURE", pause_title="Screenshot", timeout=30000):
 

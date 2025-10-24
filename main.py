@@ -8,7 +8,7 @@ import yaml
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from generator import generate_pdf_from_yaml
-from output_capture import capture_cpp_output
+from output_capture import capture_cpp_output, capture_cpp_output_text
 
 
 class AssignmentUI:
@@ -228,7 +228,7 @@ class QuestionEditor:
         self.index = index
         self.win = tk.Toplevel(parent.win)
         self.win.title("Edit Question")
-        self.win.geometry("800x600")
+        self.win.geometry("800x750")
 
         ttk.Label(self.win, text="Question Text:").pack(anchor="w", padx=10)
         self.text_box = tk.Text(self.win, height=1)
@@ -237,8 +237,11 @@ class QuestionEditor:
         ttk.Label(self.win, text="Code:").pack(anchor="w", padx=10)
         self.code_box = tk.Text(self.win, height=10)
         self.code_box.pack(fill="x", padx=10, pady=5)
+           
+        ttk.Label(self.win, text="Input:").pack(anchor="w", padx=10)
+        self.input_box = tk.Text(self.win, height=3)
+        self.input_box.pack(fill="x", padx=10, pady=5)
         
-
         ttk.Label(self.win, text="Output:").pack(anchor="w", padx=10)
         self.output_box = tk.Text(self.win, height=3)
         self.output_box.pack(fill="x", padx=10, pady=5)
@@ -247,7 +250,8 @@ class QuestionEditor:
         self.image_path_box = tk.Text(self.win, height=1, state="disabled")
         self.image_path_box.pack(fill="x", padx=10, pady=5)
         
-        ttk.Button(self.win, text="Run and Capture Output", command=self.capture_output_image).pack(pady=5)
+        ttk.Button(self.win, text="Run and Capture Screenshot", command=self.capture_output_image).pack(pady=5)
+        ttk.Button(self.win, text="Capture Output", command=self.capture_output).pack(pady=5)
         ttk.Button(self.win, text="Attach Image", command=self.attach_image).pack(pady=5)
         self.image_path = None
         self.generated_image = False
@@ -259,6 +263,7 @@ class QuestionEditor:
             q = self.parent.set_data["questions"][index]
             self.text_box.insert("1.0", q.get("text", ""))
             self.code_box.insert("1.0", q.get("code", ""))
+            self.input_box.insert("1.0", q.get("input", ""))
             self.output_box.insert("1.0", q.get("output", ""))
             self.image_path = q.get("image")
             if self.image_path:
@@ -318,6 +323,7 @@ class QuestionEditor:
         q_data = {
             "text": self.text_box.get("1.0", "end").strip(),
             "code": self.code_box.get("1.0", "end").strip(),
+            "input": self.input_box.get("1.0", "end").strip(),
             "output": self.output_box.get("1.0", "end").strip(),
             "image": self.image_path
         }
@@ -342,6 +348,41 @@ class QuestionEditor:
         self.parent.refresh()
         self.parent.win.lift()
         self.win.destroy()
+        
+    def capture_output(self):
+        code = self.code_box.get("1.0", "end").strip()
+        if not code:
+            messagebox.showerror("Error", "No code to capture.")
+            return
+
+        tmp_cpp = Path(tempfile.gettempdir()) / "temp_code.cpp"
+        tmp_cpp.write_text(code, encoding="utf-8")
+        exe_path = tmp_cpp.with_suffix(".exe")
+
+        # --- Compile ---
+        compile_proc = subprocess.run(
+            ["g++", str(tmp_cpp), "-o", str(exe_path)],
+            capture_output=True,
+            text=True
+        )
+        if compile_proc.returncode != 0:
+            messagebox.showerror("Error", f"Compilation failed:\n{compile_proc.stderr}")
+            return
+        
+        inputs = self.input_box.get("1.0", "end").strip()
+        if not inputs: 
+            messagebox.showerror("Error", "No inputs provided")
+            return
+        
+        inputs = inputs.split("\n")
+        out = ''
+        for input in inputs:
+            output, error = capture_cpp_output_text(exe_path, input.split(" "))
+            out += output
+            if error:
+                messagebox.showerror("Error", f"Runtime Error:\n{error}")
+                return
+        self.output_box.insert("1.0", out.strip())        
 
 
 # ------------------ REORDER EDITOR WINDOW ------------------
